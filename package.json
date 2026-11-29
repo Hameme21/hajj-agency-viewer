@@ -1,0 +1,14 @@
+{
+  "name": "hajj-agency-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node scripts/local.mjs",
+    "build": "node scripts/build.mjs",
+    "db:export": "node scripts/local.mjs --export"
+  }
+}

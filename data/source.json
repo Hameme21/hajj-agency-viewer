@@ -1,0 +1,37 @@
+{
+  "publisher": "Bangladesh Haj Management Portal",
+  "source": "https://hajj.gov.bd/agency-profile",
+  "imported_at": "2026-11-28T16:52:19+00:00",
+  "season": 2027,
+  "count": 712,
+  "district_count": 36,
+  "coverage": "Every distinct licence in the portal's Hajj 2027 active and pre-registration lists.",
+  "feeds": [
+    {
+      "list": "Active agencies",
+      "url": "https://hajj.gov.bd/get-published-agency-list-api",
+      "rows": 712
+    },
+    {
+      "list": "Pre-registration agencies",
+      "url": "https://hajj.gov.bd/get-pre-reg-agency-list-api",
+      "rows": 712
+    }
+  ],
+  "archived_notices": [
+    {
+      "title": "২০১৯ সালে হজ কার্যক্রমে অনিয়মের কারণে শাস্তিপ্রাপ্ত এজেন্সির তালিকা",
+      "url": "https://ehaj.hajj.gov.bd/news/uploads/66f5112f9cbcb0.641997001727336751.pdf"
+    },
+    {
+      "title": "২০২২ সালে হজ কার্যক্রমে অনিয়মের কারণে শাস্তিপ্রাপ্ত হজ এজেন্সির তালিকা।",
+      "url": "https://ehaj.hajj.gov.bd/news/uploads/66c98d88d57230.874277001724485000.pdf"
+    },
+    {
+      "title": "২০২৩ সালে হজ কার্যক্রমে অনিয়মের কারণে শাস্তিপ্রাপ্ত হজ এজেন্সির তালিকা।",
+      "url": "https://ehaj.hajj.gov.bd/news/uploads/66c98c86319430.203076001724484742.pdf"
+    }
+  ],
+  "address_scope": "Office area or address as published in the directory. The city field contains its district.",
+  "licence_sha256": "acf23256e2e502d43fbd8fc4d98e29b2718f5ded0b5cc65ef866bf2703a4bea8"
+}
