@@ -18,122 +18,63 @@ function rating(value, optional = false) {
   return value;
 }
 
-export async function importSnapshot(db, rows, snapshot, services) {
-  if (
-    await db
-      .prepare("SELECT 1 FROM imports WHERE snapshot=?")
-      .bind(snapshot)
-      .first()
-  )
-    return;
-  const commands = [];
-  const districts = [...new Set(rows.map((row) => row.city).filter(Boolean))];
-  commands.push(
-    db
-      .prepare("INSERT OR IGNORE INTO districts SELECT value FROM json_each(?)")
-      .bind(JSON.stringify(districts)),
-  );
-  const upsert = `INSERT INTO agencies(licence,name,address,district,phone,email,source,status,snapshot)
-    SELECT value->>'$.licence',value->>'$.name',value->>'$.address',value->>'$.city',value->>'$.phone',
-      value->>'$.email',value->>'$.source',value->>'$.status',? FROM json_each(?) WHERE true
-    ON CONFLICT(licence) DO UPDATE SET name=excluded.name,address=excluded.address,district=excluded.district,
-      phone=excluded.phone,email=excluded.email,source=excluded.source,status=excluded.status,snapshot=excluded.snapshot`;
-  for (let i = 0; i < rows.length; i += 40) {
-    commands.push(
-      db.prepare(upsert).bind(snapshot, JSON.stringify(rows.slice(i, i + 40))),
-    );
+export function makeApi(pool) {
+  async function query(sql, ...values) {
+    const [result] = await pool.execute(sql, values);
+    return result;
   }
-  commands.push(
-    db.prepare("DELETE FROM agency_hotels WHERE source IS NOT NULL"),
-  );
-  commands.push(
-    db.prepare("DELETE FROM agency_transport WHERE source IS NOT NULL"),
-  );
-  const licences = new Set(rows.map((row) => row.licence));
-  for (const entry of services.filter((item) => licences.has(item.licence))) {
-    const hotel = entry.kind === "hotels";
-    const insert = hotel
-      ? "INSERT INTO agency_hotels(licence,author,name,city,notes,source) VALUES (?,'package-source',?,?,?,?)"
-      : "INSERT INTO agency_transport(licence,author,name,route,notes,source) VALUES (?,'package-source',?,?,?,?)";
-    commands.push(
-      db
-        .prepare(insert)
-        .bind(
-          entry.licence,
-          entry.name,
-          hotel ? entry.city : entry.route,
-          entry.notes,
-          entry.source,
-        ),
-    );
-  }
-  commands.push(db.prepare("DELETE FROM imports"));
-  commands.push(
-    db.prepare("INSERT INTO imports(snapshot) VALUES (?)").bind(snapshot),
-  );
-  await db.batch(commands);
-}
-
-export function makeApi(rows, metadata, snapshot, services) {
-  let seed;
-  return async function api(request, env, author) {
-    const db = env.DB;
+  return async function api(request, author) {
     try {
-      seed ??= importSnapshot(db, rows, snapshot, services).catch((error) => {
-        seed = undefined;
-        throw error;
-      });
-      await seed;
       const path = new URL(request.url).pathname;
       if (path === "/api/directory" && request.method === "GET") {
-        const { results } = await db
-          .prepare(
-            `SELECT a.licence,a.name,a.district AS city,a.address,
-          COUNT(r.id) AS reviews,ROUND(AVG(r.overall),1) AS rating FROM agencies a
-          LEFT JOIN reviews r ON a.licence=r.licence WHERE a.snapshot=?
-          GROUP BY a.licence ORDER BY a.licence`,
-          )
-          .bind(snapshot)
-          .all();
-        return json({ agencies: results, source: metadata });
+        const [results] = await query(`SELECT i.metadata,
+          (SELECT JSON_ARRAYAGG(JSON_OBJECT('licence',a.licence,'name',a.name,'city',a.district,'address',a.address,
+            'reviews',COALESCE(r.review_count,0),'rating',r.rating))
+           FROM agencies a LEFT JOIN (
+             SELECT licence,COUNT(*) AS review_count,ROUND(AVG(overall),1) AS rating
+             FROM reviews GROUP BY licence
+           ) r ON r.licence=a.licence WHERE a.snapshot=i.snapshot) AS agencies
+          FROM imports i WHERE id=1`);
+        if (!results)
+          return json(
+            { error: "Import the directory before opening the site." },
+            503,
+          );
+        const agencies = results.agencies || [];
+        agencies.sort((a, b) => a.licence.localeCompare(b.licence));
+        return json({ agencies, source: results.metadata });
       }
       const match = path.match(
         /^\/api\/agencies\/([a-zA-Z0-9-]+)(?:\/(reviews|hotels|transport)(?:\/(\d+))?)?$/,
       );
       if (!match) return json({ error: "Page not found." }, 404);
       const [, licence, kind, id] = match;
-      const agency = await db
-        .prepare(
-          "SELECT licence,name,address,district AS city,phone,email,source,status FROM agencies WHERE licence=? AND snapshot=?",
-        )
-        .bind(licence, snapshot)
-        .first();
+      const [agency] = await query(
+        "SELECT licence,name,address,district AS city,phone,email,source,status FROM agencies a JOIN imports i ON i.snapshot=a.snapshot AND i.id=1 WHERE a.licence=?",
+        licence,
+      );
       if (!agency)
         return json({ error: "Agency not found in this edition." }, 404);
       if (!kind && request.method === "GET") {
-        const items = await db.batch([
-          db
-            .prepare(
-              "SELECT id,name,city,notes,source,author=? AS mine FROM agency_hotels WHERE licence=? ORDER BY id DESC",
-            )
-            .bind(author || "", licence),
-          db
-            .prepare(
-              "SELECT id,name,route,notes,source,author=? AS mine FROM agency_transport WHERE licence=? ORDER BY id DESC",
-            )
-            .bind(author || "", licence),
-          db
-            .prepare(
-              "SELECT id,display_name,overall,hotel,transport,comment,updated_at,author=? AS mine FROM reviews WHERE licence=? ORDER BY updated_at DESC,id DESC",
-            )
-            .bind(author || "", licence),
+        const identity = author || "";
+        const [hotels, transport, reviews] = await Promise.all([
+          query(
+            "SELECT id,name,city,notes,source,author=? AS mine FROM agency_hotels WHERE licence=? ORDER BY id DESC",
+            identity,
+            licence,
+          ),
+          query(
+            "SELECT id,name,route,notes,source,author=? AS mine FROM agency_transport WHERE licence=? ORDER BY id DESC",
+            identity,
+            licence,
+          ),
+          query(
+            "SELECT id,display_name,overall,hotel,transport,comment,updated_at,author=? AS mine FROM reviews WHERE licence=? ORDER BY updated_at DESC,id DESC",
+            identity,
+            licence,
+          ),
         ]);
-        return json({
-          agency,
-          hotels: items[0].results,
-          transport: items[1].results,
-          reviews: items[2].results,
-        });
+        return json({ agency, hotels, transport, reviews });
       }
       if (!kind || !["POST", "PUT", "DELETE"].includes(request.method))
         return json({ error: "Unsupported operation." }, 405);
@@ -152,21 +93,21 @@ export function makeApi(rows, metadata, snapshot, services) {
         reviews: "reviews",
       }[kind];
       if (id) {
-        const own = await db
-          .prepare(
-            "SELECT 1 FROM " + table + " WHERE id=? AND author=? AND licence=?",
-          )
-          .bind(id, author, licence)
-          .first();
+        const [own] = await query(
+          "SELECT 1 FROM " + table + " WHERE id=? AND author=? AND licence=?",
+          id,
+          author,
+          licence,
+        );
         if (!own)
           return json({ error: "This entry is unavailable for editing." }, 403);
         if (request.method === "DELETE") {
-          await db
-            .prepare(
-              "DELETE FROM " + table + " WHERE id=? AND author=? AND licence=?",
-            )
-            .bind(id, author, licence)
-            .run();
+          await query(
+            "DELETE FROM " + table + " WHERE id=? AND author=? AND licence=?",
+            id,
+            author,
+            licence,
+          );
           return json({ ok: true });
         }
       }
@@ -193,14 +134,15 @@ export function makeApi(rows, metadata, snapshot, services) {
           rating(body.transport, true),
           clean(body.comment, 1400),
         ];
-        await db
-          .prepare(
-            `INSERT INTO reviews(licence,author,display_name,overall,hotel,transport,comment) VALUES (?,?,?,?,?,?,?)
-          ON CONFLICT(licence,author) DO UPDATE SET display_name=excluded.display_name,overall=excluded.overall,
-          hotel=excluded.hotel,transport=excluded.transport,comment=excluded.comment,updated_at=CURRENT_TIMESTAMP`,
-          )
-          .bind(licence, author, ...values)
-          .run();
+        await query(
+          `INSERT INTO reviews(licence,author,display_name,overall,hotel,transport,comment)
+          VALUES (?,?,?,?,?,?,?) AS incoming ON DUPLICATE KEY UPDATE display_name=incoming.display_name,
+          overall=incoming.overall, hotel=incoming.hotel, transport=incoming.transport, comment=incoming.comment,
+          updated_at=CURRENT_TIMESTAMP`,
+          licence,
+          author,
+          ...values,
+        );
       } else {
         const field = kind === "hotels" ? "city" : "route";
         const values = [
@@ -208,7 +150,7 @@ export function makeApi(rows, metadata, snapshot, services) {
           clean(body[field], 180),
           clean(body.notes, 600, false),
         ];
-        const query = id
+        const statement = id
           ? "UPDATE " +
             table +
             " SET name=?, " +
@@ -219,10 +161,11 @@ export function makeApi(rows, metadata, snapshot, services) {
             " (name," +
             field +
             ",notes,licence,author) VALUES (?,?,?,?,?)";
-        await db
-          .prepare(query)
-          .bind(...values, ...(id ? [id, author, licence] : [licence, author]))
-          .run();
+        await query(
+          statement,
+          ...values,
+          ...(id ? [id, author, licence] : [licence, author]),
+        );
       }
       return json({ ok: true }, id ? 200 : 201);
     } catch (error) {

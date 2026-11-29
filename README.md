@@ -1,30 +1,53 @@
 # Hajj Atlas — Hajj Agency Viewer
 
-An HTML, CSS and JavaScript directory backed by a relational database. The Hajj 2027 edition contains all 712 distinct licences in Bangladesh’s official active and pre-registration agency lists, covering 36 districts. The source snapshot was collected on 28 November 2026.
+The directory uses **MySQL 8 (InnoDB)**, a Node.js API, and an HTML, CSS and JavaScript frontend. The Hajj 2027 dataset contains 712 Bangladeshi agencies across 36 districts, along with 9 hotel and 2 transport records published by three agencies. The initial review count is zero.
 
-## Run locally
+## Open the project in MySQL Workbench
 
-Requires Node.js 22.13 or newer. The application has no third-party runtime dependencies.
+1. Connect to your MySQL 8.0.19 or newer server. You may use your existing `root` login to create the project database.
+2. Choose **File → Open SQL Script** and open `database/hajj_atlas.sql`.
+3. Execute the entire script, then refresh **Schemas → hajj_atlas → Tables**. The script creates the database, six tables, constraints and the complete seed data.
 
-```sh
-npm start
+On the computer where this project was prepared, the populated project instance is already running on **127.0.0.1**, port **33316**. Use **Standard TCP/IP** in Workbench. The project administrator is **root**. Its generated password is in the private local file `.local/mysql/admin.cnf`. The website’s separate `hajj_app` account is configured in the project’s ignored `.env` file. These logins apply to this project instance only.
+
+```sql
+USE hajj_atlas;
+SELECT VERSION() AS mysql_version;
+SELECT COUNT(*) AS agencies FROM agencies;
+SELECT district, COUNT(*) AS agencies
+FROM agencies GROUP BY district ORDER BY agencies DESC;
+
+SELECT a.licence, a.name AS agency, h.name AS hotel, h.city, h.notes
+FROM agency_hotels AS h JOIN agencies AS a ON a.licence = h.licence
+WHERE a.licence = '0004';
+
+SELECT a.licence, a.name, COUNT(r.id) AS reviews, ROUND(AVG(r.overall), 1) AS rating
+FROM agencies AS a
+JOIN imports AS i ON a.snapshot = i.snapshot
+LEFT JOIN reviews AS r ON r.licence = a.licence
+GROUP BY a.licence, a.name ORDER BY rating DESC, a.licence;
 ```
 
-Open **http://127.0.0.1:4173**. The first API request imports the snapshot into `.local/hajj-atlas.sqlite`. Later restarts retain contributions. Set `PORT` to choose another local port or `ATLAS_DB` to use a different SQLite file. The local server binds to loopback and identifies a contributor by an HTTP-only cookie in their browser. The hosted application uses the signed-in visitor’s Sites identity.
+## Run the website
 
-## Explore the project
+Requires Node.js 22.13+ and MySQL 8.0.19+.
 
-- Search by agency name or Hajj licence, filter by district, or sort by licence, name or average overall rating.
-- Open an agency profile for its published office area, business contact details and official source.
-- Browse sourced package arrangements under **Hotels** and **Transport**. Air Trip International Ltd. (HL-0004) has examples in both sections. Add, edit and remove your own arrangements.
-- Submit a 1–5 overall score and a written review. Hotel and transport scores are optional. Each contributor can update one review per agency. The overall average gives each contributor equal weight.
-- Bookmark agencies for a browser-local shortlist.
+1. Run `npm ci` in the project folder.
+2. For an existing MySQL server, execute the Workbench script above. Copy `.env.example` to `.env` and enter your server, port, database, user and password. The web account needs SELECT access to the six tables and INSERT, UPDATE and DELETE access on reviews and arrangements.
+3. Run `npm start` and open the local URL printed in the terminal.
 
-## Database
+For the prepared Windows project instance, `.env` is already configured. After restarting the computer, run `powershell -ExecutionPolicy Bypass -File scripts/start-mysql.ps1` to start that MySQL instance again. The script can also create a new project instance on a machine with Oracle MySQL Server installed and a free port 33316. It uses a private data directory under `.local/mysql/`. On first setup, run `npm run db:init` to import the data.
 
-Open `database/hajj-atlas.sqlite` in a SQLite client for a ready-to-query copy of the published data. For an independent new export, run `npm run db:export -- ./my-snapshot.sqlite`. Each export starts with the imported data and zero pilgrim reviews. The editable local app database lives separately under `.local/`.
+## Database model
 
-The schema is in `drizzle/0000_directory.sql`. Licence numbers are text to preserve leading zeros. The four child relationships are:
+| Table | Purpose |
+| --- | --- |
+| districts | English district name, referenced by agencies |
+| agencies | Four-character licence primary key, district, contacts, status, official profile URL and import edition |
+| agency_hotels | Hotel, city, notes and source or contributor for an agency |
+| agency_transport | Service, route, notes and source or contributor for an agency |
+| reviews | One overall review per agency and contributor, with optional hotel and transport scores |
+| imports | Current directory edition, source metadata and import timestamp |
 
 ```mermaid
 erDiagram
@@ -34,51 +57,27 @@ erDiagram
     AGENCIES ||--o{ REVIEWS : receives
 ```
 
-| Table | Key | Contents |
-| --- | --- | --- |
-| districts | name | English district label |
-| agencies | licence | Name, office area, district reference, contacts, source URL and seasonal status |
-| agency_hotels | id | Agency licence, property, city, package details, source or contributor |
-| agency_transport | id | Agency licence, transport service, route, package details, source or contributor |
-| reviews | id | Agency licence, contributor, display name, review, rating fields and update time |
-| imports | snapshot | Fingerprint and application time of the loaded dataset |
+Foreign keys enforce the agency and district relationships. Check constraints restrict scores to 1–5. A unique index on `(licence, author)` supports editing a visitor’s existing review. Data uses utf8mb4 for Bangla. Each agency’s overall score is the arithmetic mean of its overall reviews.
 
-Foreign keys enforce relationships. Checks restrict ratings to 1–5, and a unique constraint enforces one review per agency and contributor. Parameterized statements handle visitor input.
+## Website features
 
-```sql
--- Agency count by district for the current directory edition
-SELECT a.district, COUNT(*) AS agencies
-FROM agencies a JOIN imports i ON a.snapshot = i.snapshot
-GROUP BY a.district ORDER BY agencies DESC;
+Search by name or licence, filter by district, sort by licence, name or rating, and save agencies in a browser-local shortlist. Each profile includes contact information and its official source. **Air Trip International Ltd. (HL-0004)** has both hotel and transport examples. Visitors can add, edit and remove their own arrangements and reviews. On a standalone Node deployment, an HTTP-only browser cookie identifies contributions. The Sites proxy supports signed-in visitor identities.
 
--- Sourced hotel records and their agency
-SELECT a.licence, a.name AS agency, h.name AS hotel, h.city, h.source
-FROM agency_hotels h JOIN agencies a ON a.licence = h.licence
-WHERE h.source IS NOT NULL ORDER BY a.licence;
+## Refresh the directory
 
--- Average overall score and number of reviews per listed agency
-SELECT a.licence, a.name, ROUND(AVG(r.overall), 1) AS score, COUNT(r.id) AS reviews
-FROM agencies a JOIN imports i ON a.snapshot = i.snapshot
-LEFT JOIN reviews r ON r.licence = a.licence
-GROUP BY a.licence ORDER BY score DESC, a.licence;
-```
-
-## Data sources and refresh
-
-The government directory supplies agency identities and contacts. The importer reads both complete lists, checks licence uniqueness and row numbering, and merges on the licence. The archived notices linked in the metadata describe earlier seasons. [Bangladesh Haj Management Portal](https://hajj.gov.bd/agency-profile)
-
-The curated package dataset contains 11 published Hajj 2027 arrangements across three agencies. Each row in `data/services.json` preserves the package description and its source URL. Where an offer lists a hotel standard, a possible substitute or an unspecified route, the record retains that qualification. Remaining profiles accept community contributions. Pilgrim ratings start empty.
+The snapshot was imported on 28 November 2026 from both complete Hajj 2027 active and pre-registration lists. The importer checks row numbers and unique licences, merges the two lists, and records the coverage and original URLs. [Bangladesh Haj Management Portal](https://hajj.gov.bd/agency-profile)
 
 ```sh
 python -m pip install requests beautifulsoup4
 python scripts/import_agencies.py
-npm start
+npm run db:init
+npm run db:export
 ```
 
-The importer writes `data/agencies.json` and `data/source.json`. The next build incorporates them. When a new snapshot loads, one transaction refreshes agency data and published arrangements while retaining user contributions. Agencies omitted from a later edition remain in storage to preserve existing references.
+`db:init` applies `database/schema.sql` to the configured database and runs the data import in one transaction. Use a database account with schema and data permissions for this step. It refreshes agency and published package records and preserves community contributions. `db:export` regenerates the standalone Workbench script from the source files in `data/`. Each published package arrangement retains its source and qualifications.
 
-## Web deployment
+## Deploy the MySQL version
 
-`npm run build` creates a Cloudflare Worker ES module in `dist/server/index.js` with the frontend assets and source snapshot. The Sites manifest in `.openai/hosting.json` declares the D1 binding `DB`. Sites applies the schema migration from `drizzle/` before the Worker handles requests. On first use, it imports the bundled snapshot into hosted D1. Local and hosted writes use separate databases.
+Use a Node.js host that can reach your MySQL server. Execute the Workbench script once, set the server-side `MYSQL_*` variables shown in `.env.example`, install with `npm ci --omit=dev`, and run `npm start`. Bind `HOST=0.0.0.0` on a managed host, use its assigned `PORT`, and set `APP_ORIGIN` to the public HTTPS origin. For remote MySQL, enable verified TLS with `MYSQL_SSL=true` or supply the provider’s certificate via `MYSQL_SSL_CA`.
 
-The deployed site uses the Sites front door for identity. Alternative hosting needs the same D1-compatible database contract and a trusted identity provider for write operations. The loopback development server is intended for demonstrations on your own computer.
+To retain the existing owner-private Sites URL, host the Node API with `ATLAS_PROXY_SECRET` set to a randomly generated secret. Configure the same secret and the Node API's HTTPS URL as `MYSQL_API_ORIGIN` in Sites. Run `npm run build` and publish that Worker after verifying the upstream. In this mode, the API accepts only requests from the authenticated proxy. The website never sends database credentials to the browser.

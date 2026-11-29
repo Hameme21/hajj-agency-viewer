@@ -5,21 +5,11 @@ import {
   readdir,
   copyFile,
 } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const project = fileURLToPath(new URL("../", import.meta.url));
 const read = (file) => readFile(path.join(project, file), "utf8");
-const rows = JSON.parse(await read("data/agencies.json"));
-const meta = JSON.parse(await read("data/source.json"));
-const services = JSON.parse(await read("data/services.json"));
-const ids = new Set(rows.map((row) => row.licence));
-if (ids.size !== rows.length || rows.length !== meta.count || !rows.length)
-  throw new Error("Agency totals do not match the source metadata.");
-const hash = createHash("sha256")
-  .update(JSON.stringify([rows, meta, services]))
-  .digest("hex");
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -45,14 +35,10 @@ async function collect(relative = "") {
   }
 }
 await collect();
-const server = await read("server/api.js");
 const worker =
-  server +
-  "\nconst assets=" +
+  "const assets=" +
   JSON.stringify(assets) +
-  ";\nconst handleApi=makeApi(" +
-  [rows, meta, hash, services].map((x) => JSON.stringify(x)).join(",") +
-  ");\n" +
+  ";\n" +
   (await read("server/worker.js"));
 await mkdir(path.join(project, "dist/server"), { recursive: true });
 await mkdir(path.join(project, "dist/.openai"), { recursive: true });
@@ -61,12 +47,4 @@ await copyFile(
   path.join(project, "dist/.openai/hosting.json"),
 );
 await writeFile(path.join(project, "dist/server/index.js"), worker);
-console.log(
-  "Built " +
-    rows.length +
-    " agency profiles and " +
-    services.length +
-    " package records in " +
-    Math.round(Buffer.byteLength(worker) / 1024) +
-    " KB.",
-);
+console.log("Built frontend assets for Sites.");

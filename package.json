@@ -7,8 +7,12 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "start": "node scripts/local.mjs",
+    "start": "node --env-file-if-exists=.env scripts/local.mjs",
     "build": "node scripts/build.mjs",
-    "db:export": "node scripts/local.mjs --export"
+    "db:init": "node --env-file-if-exists=.env scripts/database.mjs",
+    "db:export": "node scripts/database.mjs --export"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.6"
   }
 }

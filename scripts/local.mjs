@@ -1,121 +1,101 @@
 import { createServer } from "node:http";
-import { DatabaseSync } from "node:sqlite";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import path from "node:path";
-import "./build.mjs";
+import { makeApi } from "../server/api.js";
+import { createDatabasePool } from "../server/mysql.js";
 
-const { default: worker } = await import("../dist/server/index.js");
-const root = fileURLToPath(new URL("../", import.meta.url));
-const exporting = process.argv.includes("--export");
-const filename = exporting
-  ? path.resolve(
-      process.argv[3] || path.join(root, "database", "hajj-atlas.sqlite"),
-    )
-  : process.env.ATLAS_DB || path.join(root, ".local", "hajj-atlas.sqlite");
-if (exporting && existsSync(filename))
-  throw new Error(
-    "Choose a new export filename to preserve the existing database.",
-  );
-mkdirSync(path.dirname(filename), { recursive: true });
-const sqlite = new DatabaseSync(filename);
-sqlite.exec(
-  "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;",
-);
-const journal = JSON.parse(
-  readFileSync(path.join(root, "drizzle/meta/_journal.json"), "utf8"),
-);
-sqlite.exec(
-  "CREATE TABLE IF NOT EXISTS local_migrations (tag TEXT PRIMARY KEY)",
-);
-for (const { tag } of journal.entries) {
-  if (sqlite.prepare("SELECT 1 FROM local_migrations WHERE tag=?").get(tag))
-    continue;
-  sqlite.exec("BEGIN IMMEDIATE");
-  try {
-    sqlite.exec(readFileSync(path.join(root, "drizzle", tag + ".sql"), "utf8"));
-    sqlite.prepare("INSERT INTO local_migrations VALUES (?)").run(tag);
-    sqlite.exec("COMMIT");
-  } catch (error) {
-    sqlite.exec("ROLLBACK");
-    throw error;
-  }
-}
-class Query {
-  constructor(sql, values = []) {
-    this.statement = sqlite.prepare(sql);
-    this.values = values;
-  }
-  bind(...values) {
-    this.values = values;
-    return this;
-  }
-  first() {
-    return this.statement.get(...this.values) ?? null;
-  }
-  all() {
-    return { results: this.statement.all(...this.values) };
-  }
-  run() {
-    this.statement.run(...this.values);
-    return { success: true };
-  }
-  execute() {
-    return this.statement.columns().length ? this.all() : this.run();
-  }
-}
-const DB = {
-  prepare: (sql) => new Query(sql),
-  batch(commands) {
-    sqlite.exec("BEGIN IMMEDIATE");
-    try {
-      const results = commands.map((cmd) => cmd.execute());
-      sqlite.exec("COMMIT");
-      return results;
-    } catch (error) {
-      sqlite.exec("ROLLBACK");
-      throw error;
-    }
-  },
+const pool = createDatabasePool();
+const [edition] = await pool.execute("SELECT id FROM imports WHERE id=1");
+if (!edition.length)
+  throw new Error("Initialize MySQL first with npm run db:init.");
+const handleApi = makeApi(pool);
+const assets = fileURLToPath(new URL("../public/", import.meta.url));
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain",
 };
-const port = Number(process.env.PORT || 4173);
-const host = "127.0.0.1";
-if (exporting) {
-  const result = await worker.fetch(
-    new Request("http://localhost/api/directory"),
-    { DB },
-  );
-  if (!result.ok) throw new Error("Could not seed the exported database.");
-  sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;");
-  sqlite.close();
-  console.log("Exported the relational database to " + filename);
-  process.exit(0);
+const host = process.env.HOST || "127.0.0.1",
+  port = Number(process.env.PORT || 4173);
+const proxySecret = process.env.ATLAS_PROXY_SECRET;
+
+function isTrustedProxy(header) {
+  if (!proxySecret || !header) return false;
+  const actual = Buffer.from(header),
+    expected = Buffer.from("Bearer " + proxySecret);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 const server = createServer(async (req, res) => {
   try {
-    // A private random browser cookie supplies a stable identity on the loopback demo.
-    let token = (req.headers.cookie || "").match(
-      /(?:^|;\s*)atlas_session=([a-f0-9]{64})(?:;|$)/,
-    )?.[1];
-    if (!token) {
-      token = randomBytes(32).toString("hex");
-      res.setHeader(
-        "Set-Cookie",
-        "atlas_session=" +
-          token +
-          "; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000",
+    const origin = process.env.APP_ORIGIN || "http://" + req.headers.host;
+    const url = new URL(req.url, origin);
+    if (!url.pathname.startsWith("/api/")) {
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        res.writeHead(405);
+        res.end();
+        return;
+      }
+      const pathname = decodeURIComponent(url.pathname);
+      const file = resolve(
+        assets,
+        "." + (pathname === "/" ? "/index.html" : pathname),
       );
+      if (!file.startsWith(resolve(assets) + sep) || !types[extname(file)]) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      let bytes;
+      try {
+        bytes = await readFile(file);
+      } catch {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": types[extname(file)],
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(req.method === "HEAD" ? undefined : bytes);
+      return;
     }
-    const headers = new Headers();
-    for (const [key, value] of Object.entries(req.headers))
-      if (value != null) headers.set(key, String(value));
-    headers.set(
-      "oai-authenticated-user-id",
-      createHash("sha256").update(token).digest("hex"),
-    );
+    let author = null;
+    if (proxySecret) {
+      // In Sites mode every API call passes through the owner-private front door.
+      if (!isTrustedProxy(req.headers.authorization)) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      const visitor = req.headers["x-atlas-visitor"];
+      if (typeof visitor === "string" && visitor.length <= 240)
+        author = "visitor:" + visitor;
+    } else {
+      let token = (req.headers.cookie || "").match(
+        /(?:^|;\s*)atlas_session=([a-f0-9]{64})(?:;|$)/,
+      )?.[1];
+      if (!token) {
+        token = randomBytes(32).toString("hex");
+        const secure = url.protocol === "https:" ? "; Secure" : "";
+        res.setHeader(
+          "Set-Cookie",
+          "atlas_session=" +
+            token +
+            "; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000" +
+            secure,
+        );
+      }
+      author = "visitor:" + createHash("sha256").update(token).digest("hex");
+    }
     let size = 0;
-    const parts = [];
+    const chunks = [];
     for await (const chunk of req) {
       size += chunk.length;
       if (size > 10000) {
@@ -123,29 +103,22 @@ const server = createServer(async (req, res) => {
         res.end();
         return;
       }
-      parts.push(chunk);
+      chunks.push(chunk);
     }
-    const request = new Request("http://" + req.headers.host + req.url, {
+    const request = new Request(url, {
       method: req.method,
-      headers,
-      body: parts.length ? Buffer.concat(parts) : undefined,
+      headers: req.headers,
+      body: chunks.length ? Buffer.concat(chunks) : undefined,
     });
-    const response = await worker.fetch(request, { DB });
+    const response = await handleApi(request, author);
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {
-    console.error(error);
-    res.writeHead(500);
-    res.end("Local server error");
+    console.error(error.message);
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
   }
 });
 server.listen(port, host, () =>
-  console.log(
-    "Hajj Atlas running at http://" +
-      host +
-      ":" +
-      port +
-      "\nSQLite database: " +
-      filename,
-  ),
+  console.log("Hajj Atlas (MySQL) running at http://" + host + ":" + port),
 );
