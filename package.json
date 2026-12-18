@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env scripts/local.mjs",
     "build": "node scripts/build.mjs",
+    "build:pages": "node scripts/pages.mjs",
     "db:init": "node --env-file-if-exists=.env scripts/database.mjs",
     "db:export": "node scripts/database.mjs --export"
   },
