@@ -24,6 +24,46 @@ const types = {
 const host = process.env.HOST || "127.0.0.1",
   port = Number(process.env.PORT || 4173);
 const proxySecret = process.env.ATLAS_PROXY_SECRET;
+const appOrigin = process.env.APP_ORIGIN?.replace(/\/+$/, "");
+const csp =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+const rateBuckets = new Map();
+
+function securityHeaders(isHttps) {
+  const headers = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": csp,
+  };
+  if (isHttps)
+    headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+  return headers;
+}
+
+function isRateLimited(req, isWrite) {
+  const now = Date.now();
+  if (rateBuckets.size > 5000) {
+    for (const [k, entry] of rateBuckets) {
+      if (entry.resetAt <= now) rateBuckets.delete(k);
+    }
+  }
+  const forwardedIp =
+    appOrigin && typeof req.headers["cf-connecting-ip"] === "string"
+      ? req.headers["cf-connecting-ip"].trim()
+      : "";
+  const clientIp = forwardedIp || req.socket.remoteAddress || "unknown";
+  const key = (isWrite ? "w:" : "r:") + clientIp;
+  const limit = isWrite ? 20 : 120;
+  let bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + 60_000 };
+    rateBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  return bucket.count > limit;
+}
 
 function isTrustedProxy(header) {
   if (!proxySecret || !header) return false;
@@ -33,11 +73,17 @@ function isTrustedProxy(header) {
 }
 const server = createServer(async (req, res) => {
   try {
-    const origin = process.env.APP_ORIGIN || "http://" + req.headers.host;
+    const rawHost = req.headers.host;
+    const safeHost =
+      typeof rawHost === "string" && /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost)
+        ? rawHost
+        : host + ":" + port;
+    const origin = appOrigin || "http://" + safeHost;
     const url = new URL(req.url, origin);
+    const secHeaders = securityHeaders(url.protocol === "https:");
     if (!url.pathname.startsWith("/api/")) {
       if (req.method !== "GET" && req.method !== "HEAD") {
-        res.writeHead(405);
+        res.writeHead(405, secHeaders);
         res.end();
         return;
       }
@@ -47,7 +93,7 @@ const server = createServer(async (req, res) => {
         "." + (pathname === "/" ? "/index.html" : pathname),
       );
       if (!file.startsWith(resolve(assets) + sep) || !types[extname(file)]) {
-        res.writeHead(404);
+        res.writeHead(404, secHeaders);
         res.end();
         return;
       }
@@ -55,15 +101,30 @@ const server = createServer(async (req, res) => {
       try {
         bytes = await readFile(file);
       } catch {
-        res.writeHead(404);
+        res.writeHead(404, secHeaders);
         res.end();
         return;
       }
       res.writeHead(200, {
+        ...secHeaders,
         "Content-Type": types[extname(file)],
-        "X-Content-Type-Options": "nosniff",
       });
       res.end(req.method === "HEAD" ? undefined : bytes);
+      return;
+    }
+    const isWrite = ["POST", "PUT", "DELETE"].includes(req.method);
+    if (isRateLimited(req, isWrite)) {
+      res.writeHead(429, {
+        ...secHeaders,
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Retry-After": "60",
+      });
+      res.end(
+        JSON.stringify({
+          error: "Too many requests. Please wait a moment and try again.",
+        }),
+      );
       return;
     }
     let author = null;
@@ -111,7 +172,13 @@ const server = createServer(async (req, res) => {
       body: chunks.length ? Buffer.concat(chunks) : undefined,
     });
     const response = await handleApi(request, author);
-    res.writeHead(response.status, Object.fromEntries(response.headers));
+    const headers = {
+      ...secHeaders,
+      ...Object.fromEntries(response.headers),
+    };
+    const setCookie = res.getHeader("Set-Cookie");
+    if (setCookie) headers["Set-Cookie"] = setCookie;
+    res.writeHead(response.status, headers);
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {
     console.error(error.message);

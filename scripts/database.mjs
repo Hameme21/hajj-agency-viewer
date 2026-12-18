@@ -19,9 +19,17 @@ const schema = await read("database/schema.sql");
 const snapshot = createHash("sha256")
   .update(JSON.stringify([agencies, services, metadata]))
   .digest("hex");
-// The import enables NO_BACKSLASH_ESCAPES, so a doubled quote is the only string escape.
-const literal = (v) =>
-  v == null ? "NULL" : "'" + String(v).replaceAll("'", "''") + "'";
+function literal(value) {
+  if (value == null) return "NULL";
+  const text = String(value);
+  // Keep the SQL file ASCII so Workbench can read it with a Windows code page.
+  // MySQL reconstructs the original UTF-8 text from the hexadecimal bytes.
+  if (/[^\x20-\x7e]/.test(text)) {
+    return "CONVERT(0x" + Buffer.from(text, "utf8").toString("hex") + " USING utf8mb4)";
+  }
+  // The session enables NO_BACKSLASH_ESCAPES for ordinary quoted values.
+  return "'" + text.replaceAll("'", "''") + "'";
+}
 const tuples = (rows) =>
   rows.map((row) => "(" + row.map(literal).join(", ") + ")").join(",\n");
 const queries = [
@@ -115,7 +123,7 @@ queries.push("COMMIT", "SET SESSION sql_mode=@atlas_previous_mode");
 const script = queries.join(";\n\n") + ";\n";
 if (process.argv.includes("--export")) {
   const header =
-    "-- Open this file in MySQL Workbench and execute the complete script.\nCREATE DATABASE IF NOT EXISTS hajj_atlas CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\nUSE hajj_atlas;\n\n";
+    "-- Open this file in MySQL Workbench and execute the complete script.\n-- Unicode values are encoded as UTF-8 hex and restored during import.\nCREATE DATABASE IF NOT EXISTS hajj_atlas CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\nUSE hajj_atlas;\n\n";
   await writeFile(new URL("database/hajj_atlas.sql", root), header + script);
   console.log(
     "Created database/hajj_atlas.sql with " + agencies.length + " agencies.",

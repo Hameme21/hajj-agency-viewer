@@ -5,8 +5,10 @@ The directory uses **MySQL 8 (InnoDB)**, a Node.js API, and an HTML, CSS and Jav
 ## Open the project in MySQL Workbench
 
 1. Connect to your MySQL 8.0.19 or newer server. You may use your existing `root` login to create the project database.
-2. Choose **File → Open SQL Script** and open `database/hajj_atlas.sql`.
-3. Execute the entire script, then refresh **Schemas → hajj_atlas → Tables**. The script creates the database, six tables, constraints and the complete seed data.
+2. In the SQL Editor, press **Ctrl+Shift+O** to open `database/hajj_atlas.sql` in a query tab.
+3. Press **Ctrl+Shift+Enter** with no text selected to execute the entire script, then refresh **Schemas → hajj_atlas → Tables**. The script creates the database, six tables, constraints and the complete seed data.
+
+If Workbench reports `expected str instance, bytes found` in the **Run SQL Script** dialog, dismiss the dialog and follow steps 2–3 in the SQL Editor. [MySQL Workbench bug report](https://bugs.mysql.com/bug.php?id=103026)
 
 On the computer where this project was prepared, the populated project instance is already running on **127.0.0.1**, port **33316**. Use **Standard TCP/IP** in Workbench. The project administrator is **root**. Its generated password is in the private local file `.local/mysql/admin.cnf`. The website’s separate `hajj_app` account is configured in the project’s ignored `.env` file. These logins apply to this project instance only.
 

@@ -97,11 +97,14 @@ async function load() {
           timeZone: "Asia/Dhaka",
         }),
       ) +
-      '. Licence numbers identify each agency across imports.</p><p>Agency profiles link to the government directory. Hotel and transport entries include their source when available. Pilgrims provide their own ratings.</p><a class="source-link" href="' +
-      e(meta.source) +
-      '" target="_blank" rel="noopener">Bangladesh Haj Management Portal ' +
-      icon("link") +
-      "</a>";
+      '. Licence numbers identify each agency across imports.</p><p>Agency profiles link to the government directory. Hotel and transport entries include their source when available. Pilgrims provide their own ratings.</p>' +
+      (isHttp(meta.source)
+        ? '<a class="source-link" href="' +
+          e(meta.source) +
+          '" target="_blank" rel="noopener">Bangladesh Haj Management Portal ' +
+          icon("link") +
+          "</a>"
+        : "");
     render();
     await route();
   } catch (err) {
