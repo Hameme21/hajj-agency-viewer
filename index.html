@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#103d36" />
+    <meta
+      name="description"
+      content="Explore Bangladesh's Hajj agencies, compare official 2027 Hajj packages, view historical pilgrim track records, gender and age demographics, and read pilgrim reviews."
+    />
+    <title>Hajj Atlas · Bangladesh Agency Directory</title>
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./pages-shim.js"></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to content</a>
+    <header class="top">
+      <div class="frame mast">
+        <a href="#directory" class="brand" aria-label="Hajj Atlas home"
+          ><img src="./mark.svg" alt="" width="43" height="43" /><span
+            >Hajj <em>Atlas</em></span
+          ></a
+        >
+        <nav aria-label="Main navigation">
+          <a id="nav-directory" href="#directory"
+            ><i data-icon="grid"></i>Directory</a
+          ><a id="nav-saved" href="#saved"
+            ><i data-icon="bookmark"></i>Saved<span
+              id="saved-count"
+              hidden
+            ></span
+          ></a>
+        </nav>
+        <div class="country">
+          <span class="flag" aria-hidden="true"></span> Bangladesh
+        </div>
+      </div>
+    </header>
+    <main id="main" class="frame">
+      <div id="directory-view">
+        <section class="hero" aria-labelledby="hero-heading">
+          <div class="hero-photo"></div>
+          <div class="hero-shade"></div>
+          <div class="hero-copy">
+            <div class="eyebrow light">
+              <span></span> Bangladesh Hajj Directory
+            </div>
+            <h1 id="hero-heading">Hajj Agency Storefront</h1>
+            <p>
+              Compare official Hajj 2027 packages, track past Hajj records,<br
+                class="wide"
+              />
+              inspect pilgrim demographics, and read community reviews.
+            </p>
+            <div class="hero-stats">
+              <span
+                ><i data-icon="building"></i
+                ><b id="agency-total">…</b> agencies</span
+              ><span
+                ><i data-icon="pin"></i
+                ><b id="district-total">…</b> districts</span
+              >
+            </div>
+          </div>
+        </section>
+        <section class="directory" aria-labelledby="directory-title">
+          <div class="section-title">
+            <div>
+              <div class="eyebrow">
+                <span></span><span id="section-kicker">Agency directory</span>
+              </div>
+              <h2 id="directory-title">Explore agencies</h2>
+            </div>
+            <div class="layout-switch" aria-label="Display">
+              <button
+                id="grid-view"
+                aria-label="Grid view"
+                title="Grid view"
+                aria-pressed="true"
+              >
+                <i data-icon="grid"></i></button
+              ><button
+                id="list-view"
+                aria-label="List view"
+                title="List view"
+                aria-pressed="false"
+              >
+                <i data-icon="list"></i>
+              </button>
+            </div>
+          </div>
+          <div class="filters">
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input
+                id="query"
+                type="search"
+                aria-label="Search by agency name or licence number"
+                placeholder="Search by agency name or licence number"
+            /></label>
+            <label class="select-filter"
+              ><i data-icon="pin"></i
+              ><select id="district" aria-label="Filter by district">
+                <option value="">All districts</option></select
+              ><i data-icon="chevron"></i
+            ></label>
+            <label class="select-filter sort"
+              ><i data-icon="sort"></i
+              ><select id="sort" aria-label="Sort agencies">
+                <option value="licence">Licence number</option>
+                <option value="name">Name A–Z</option>
+                <option value="price-asc">Lowest package price</option>
+                <option value="price-desc">Highest package price</option>
+                <option value="experience">Most past pilgrims</option>
+                <option value="rating">Highest rated</option></select
+              ><i data-icon="chevron"></i
+            ></label>
+          </div>
+          <div class="results-line">
+            <span id="result-count" role="status">Loading directory…</span
+            ><button id="reset" type="button" hidden>Clear filters</button>
+          </div>
+          <div id="cards" class="cards" aria-busy="true"></div>
+          <div id="pagination"></div>
+        </section>
+      </div>
+      <section id="store" class="store-page" hidden aria-live="polite"></section>
+    </main>
+    <footer>
+      <div class="frame foot">
+        <span class="foot-brand">Hajj Atlas</span
+        ><span>Bangladesh Hajj agency directory</span
+        ><button id="source-info">Directory sources</button>
+      </div>
+    </footer>
+    <dialog id="editor" aria-labelledby="edit-title">
+      <div id="editor-body"></div>
+    </dialog>
+    <dialog id="sources" aria-labelledby="source-title">
+      <div class="modal-pad">
+        <div class="modal-head">
+          <h2 id="source-title">Directory sources</h2>
+          <button class="icon-btn close" aria-label="Close">
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <div id="attribution"></div>
+      </div>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

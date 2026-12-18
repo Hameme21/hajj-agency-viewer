@@ -1,0 +1,90 @@
+[
+  {
+    "licence": "0004",
+    "kind": "hotels",
+    "name": "Clock Tower accommodation",
+    "city": "Makkah",
+    "notes": "Air Trip lists ten nights in the Clock Tower complex for Premium Hajj 2027. The listing leaves the individual property unspecified.",
+    "source": "https://airtrip-hajj.com/api/content"
+  },
+  {
+    "licence": "0004",
+    "kind": "hotels",
+    "name": "Frontel Harithia",
+    "city": "Madinah",
+    "notes": "Air Trip lists a three-night stay for Premium Hajj 2027.",
+    "source": "https://airtrip-hajj.com/api/content"
+  },
+  {
+    "licence": "0004",
+    "kind": "hotels",
+    "name": "Diyafa Mubarak",
+    "city": "Makkah",
+    "notes": "Air Trip lists a fifteen-night stay for Standard Hajj 2027.",
+    "source": "https://airtrip-hajj.com/api/content"
+  },
+  {
+    "licence": "0004",
+    "kind": "hotels",
+    "name": "Karam Taiba",
+    "city": "Madinah",
+    "notes": "Air Trip lists an eight-night stay for Standard Hajj 2027.",
+    "source": "https://airtrip-hajj.com/api/content"
+  },
+  {
+    "licence": "0004",
+    "kind": "transport",
+    "name": "Ground transfers",
+    "route": "Route unspecified",
+    "notes": "Air Trip includes transfers in its Premium, Standard and Economy Hajj 2027 packages. Vehicle and pickup points are unspecified.",
+    "source": "https://airtrip-hajj.com/api/content"
+  },
+  {
+    "licence": "0736",
+    "kind": "hotels",
+    "name": "Marsa Al Zaria or equivalent",
+    "city": "Makkah",
+    "notes": "Wami Hajj Kafela, operated by Dhanshiri Air Travels, lists this property or a substitute for its 2027 Short Package.",
+    "source": "https://wamyhajj.com.bd/"
+  },
+  {
+    "licence": "0736",
+    "kind": "hotels",
+    "name": "Karam Tayeba Almasi or equivalent",
+    "city": "Madinah",
+    "notes": "Wami lists this property or a substitute for its 2027 Short Package.",
+    "source": "https://wamyhajj.com.bd/"
+  },
+  {
+    "licence": "0736",
+    "kind": "hotels",
+    "name": "Dar Al Iman InterContinental or equivalent",
+    "city": "Madinah",
+    "notes": "Wami lists this property or a substitute for its 2027 Premium Package.",
+    "source": "https://wamyhajj.com.bd/"
+  },
+  {
+    "licence": "0736",
+    "kind": "transport",
+    "name": "VIP bus",
+    "route": "Route unspecified",
+    "notes": "Wami lists a bus service in the 2027 Premium Package. The package leaves the itinerary and operator unspecified.",
+    "source": "https://wamyhajj.com.bd/"
+  },
+  {
+    "licence": "1538",
+    "kind": "hotels",
+    "name": "Clock Tower or Makkah Tower standard",
+    "city": "Makkah",
+    "notes": "Gazi describes the accommodation standard for its 2027 VIP Short Package. The exact hotel is subject to assignment.",
+    "source": "https://www.gazitoursandtravels.com/"
+  },
+  {
+    "licence": "1538",
+    "kind": "hotels",
+    "name": "Anwar Al Movenpick standard",
+    "city": "Madinah",
+    "notes": "Gazi names this hotel as the standard for its 2027 VIP Short Package. The exact hotel is subject to assignment.",
+    "source": "https://www.gazitoursandtravels.com/"
+  }
+]
