@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#103d36" />
     <meta
       name="description"
-      content="Explore Bangladesh's Hajj agencies by licence and district, view hotel and transport information, and read pilgrim reviews."
+      content="Explore Bangladesh's Hajj agencies, compare official 2027 Hajj packages, view historical pilgrim track records, gender and age demographics, and read pilgrim reviews."
     />
     <title>Hajj Atlas · Bangladesh Agency Directory</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
@@ -14,7 +14,7 @@
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <a href="#main" class="skip">Skip to directory</a>
+    <a href="#main" class="skip">Skip to content</a>
     <header class="top">
       <div class="frame mast">
         <a href="#directory" class="brand" aria-label="Hajj Atlas home"
@@ -38,88 +38,94 @@
       </div>
     </header>
     <main id="main" class="frame">
-      <section class="hero" aria-labelledby="hero-heading">
-        <div class="hero-photo"></div>
-        <div class="hero-shade"></div>
-        <div class="hero-copy">
-          <div class="eyebrow light">
-            <span></span> Bangladesh Hajj Directory
-          </div>
-          <h1 id="hero-heading">Hajj Agency Viewer</h1>
-          <p>
-            Explore Bangladesh’s Hajj agencies, compare services,<br
-              class="wide"
-            />
-            and learn from pilgrim reviews.
-          </p>
-          <div class="hero-stats">
-            <span
-              ><i data-icon="building"></i
-              ><b id="agency-total">…</b> agencies</span
-            ><span
-              ><i data-icon="pin"></i
-              ><b id="district-total">…</b> districts</span
-            >
-          </div>
-        </div>
-      </section>
-      <section class="directory" aria-labelledby="directory-title">
-        <div class="section-title">
-          <div>
-            <div class="eyebrow">
-              <span></span><span id="section-kicker">Agency directory</span>
+      <div id="directory-view">
+        <section class="hero" aria-labelledby="hero-heading">
+          <div class="hero-photo"></div>
+          <div class="hero-shade"></div>
+          <div class="hero-copy">
+            <div class="eyebrow light">
+              <span></span> Bangladesh Hajj Directory
             </div>
-            <h2 id="directory-title">Explore agencies</h2>
+            <h1 id="hero-heading">Hajj Agency Storefront</h1>
+            <p>
+              Compare official Hajj 2027 packages, track past Hajj records,<br
+                class="wide"
+              />
+              inspect pilgrim demographics, and read community reviews.
+            </p>
+            <div class="hero-stats">
+              <span
+                ><i data-icon="building"></i
+                ><b id="agency-total">…</b> agencies</span
+              ><span
+                ><i data-icon="pin"></i
+                ><b id="district-total">…</b> districts</span
+              >
+            </div>
           </div>
-          <div class="layout-switch" aria-label="Display">
-            <button
-              id="grid-view"
-              aria-label="Grid view"
-              title="Grid view"
-              aria-pressed="true"
-            >
-              <i data-icon="grid"></i></button
-            ><button
-              id="list-view"
-              aria-label="List view"
-              title="List view"
-              aria-pressed="false"
-            >
-              <i data-icon="list"></i>
-            </button>
+        </section>
+        <section class="directory" aria-labelledby="directory-title">
+          <div class="section-title">
+            <div>
+              <div class="eyebrow">
+                <span></span><span id="section-kicker">Agency directory</span>
+              </div>
+              <h2 id="directory-title">Explore agencies</h2>
+            </div>
+            <div class="layout-switch" aria-label="Display">
+              <button
+                id="grid-view"
+                aria-label="Grid view"
+                title="Grid view"
+                aria-pressed="true"
+              >
+                <i data-icon="grid"></i></button
+              ><button
+                id="list-view"
+                aria-label="List view"
+                title="List view"
+                aria-pressed="false"
+              >
+                <i data-icon="list"></i>
+              </button>
+            </div>
           </div>
-        </div>
-        <div class="filters">
-          <label class="search"
-            ><i data-icon="search"></i
-            ><input
-              id="query"
-              type="search"
-              aria-label="Search by agency name or licence number"
-              placeholder="Search by agency name or licence number"
-          /></label>
-          <label class="select-filter"
-            ><i data-icon="pin"></i
-            ><select id="district" aria-label="Filter by district">
-              <option value="">All districts</option></select
-            ><i data-icon="chevron"></i
-          ></label>
-          <label class="select-filter sort"
-            ><i data-icon="sort"></i
-            ><select id="sort" aria-label="Sort agencies">
-              <option value="licence">Licence number</option>
-              <option value="name">Name A–Z</option>
-              <option value="rating">Highest rated</option></select
-            ><i data-icon="chevron"></i
-          ></label>
-        </div>
-        <div class="results-line">
-          <span id="result-count" role="status">Loading directory…</span
-          ><button id="reset" type="button" hidden>Clear filters</button>
-        </div>
-        <div id="cards" class="cards" aria-busy="true"></div>
-        <div id="pagination"></div>
-      </section>
+          <div class="filters">
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input
+                id="query"
+                type="search"
+                aria-label="Search by agency name or licence number"
+                placeholder="Search by agency name or licence number"
+            /></label>
+            <label class="select-filter"
+              ><i data-icon="pin"></i
+              ><select id="district" aria-label="Filter by district">
+                <option value="">All districts</option></select
+              ><i data-icon="chevron"></i
+            ></label>
+            <label class="select-filter sort"
+              ><i data-icon="sort"></i
+              ><select id="sort" aria-label="Sort agencies">
+                <option value="licence">Licence number</option>
+                <option value="name">Name A–Z</option>
+                <option value="price-asc">Lowest package price</option>
+                <option value="price-desc">Highest package price</option>
+                <option value="experience">Most past pilgrims</option>
+                <option value="rating">Highest rated</option></select
+              ><i data-icon="chevron"></i
+            ></label>
+          </div>
+          <div class="results-line">
+            <span id="result-count" role="status">Loading directory…</span
+            ><button id="reset" type="button" hidden>Clear filters</button>
+          </div>
+          <div id="cards" class="cards" aria-busy="true"></div>
+          <div id="pagination"></div>
+        </section>
+      </div>
+      <section id="store" class="store-page" hidden aria-live="polite"></section>
     </main>
     <footer>
       <div class="frame foot">
@@ -128,9 +134,6 @@
         ><button id="source-info">Directory sources</button>
       </div>
     </footer>
-    <dialog id="profile" aria-labelledby="profile-title">
-      <div id="profile-body"></div>
-    </dialog>
     <dialog id="editor" aria-labelledby="edit-title">
       <div id="editor-body"></div>
     </dialog>

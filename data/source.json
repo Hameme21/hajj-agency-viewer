@@ -1,11 +1,11 @@
 {
   "publisher": "Bangladesh Haj Management Portal",
   "source": "https://hajj.gov.bd/agency-profile",
-  "imported_at": "2026-11-28T16:52:19+00:00",
+  "imported_at": "2026-12-18T16:41:49+00:00",
   "season": 2027,
   "count": 712,
   "district_count": 36,
-  "coverage": "Every distinct licence in the portal's Hajj 2027 active and pre-registration lists.",
+  "coverage": "Every distinct licence in the portal's Hajj 2027 active and pre-registration lists, including packages, historical Hajj stats, and gender/age demographics.",
   "feeds": [
     {
       "list": "Active agencies",

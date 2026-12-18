@@ -28,9 +28,15 @@ export function makeApi(pool) {
       const path = new URL(request.url).pathname;
       if (path === "/api/directory" && request.method === "GET") {
         const [results] = await query(`SELECT i.metadata,
-          (SELECT JSON_ARRAYAGG(JSON_OBJECT('licence',a.licence,'name',a.name,'city',a.district,'address',a.address,
+          (SELECT JSON_ARRAYAGG(JSON_OBJECT(
+            'licence',a.licence,'name',a.name,'city',a.district,'address',a.address,
+            'min_price',p.min_package_price,'package_count',COALESCE(p.package_count,0),
+            'male_pilgrims',COALESCE(p.male_pilgrims,0),'female_pilgrims',COALESCE(p.female_pilgrims,0),
+            'past_pilgrims',COALESCE(p.total_historical_pilgrims,0),'past_years',COALESCE(p.past_years_count,0),
             'reviews',COALESCE(r.review_count,0),'rating',r.rating))
-           FROM agencies a LEFT JOIN (
+           FROM agencies a
+           LEFT JOIN agency_profiles p ON p.licence=a.licence
+           LEFT JOIN (
              SELECT licence,COUNT(*) AS review_count,ROUND(AVG(overall),1) AS rating
              FROM reviews GROUP BY licence
            ) r ON r.licence=a.licence WHERE a.snapshot=i.snapshot) AS agencies
@@ -57,7 +63,7 @@ export function makeApi(pool) {
         return json({ error: "Agency not found in this edition." }, 404);
       if (!kind && request.method === "GET") {
         const identity = author || "";
-        const [hotels, transport, reviews] = await Promise.all([
+        const [hotels, transport, reviews, profiles, packages, yearlyStats, demographics] = await Promise.all([
           query(
             "SELECT id,name,city,notes,source,author=? AS mine FROM agency_hotels WHERE licence=? ORDER BY id DESC",
             identity,
@@ -73,8 +79,33 @@ export function makeApi(pool) {
             identity,
             licence,
           ),
+          query(
+            "SELECT season_label,min_package_price,package_count,male_pilgrims,female_pilgrims,total_historical_pilgrims,past_years_count,lead_summary,owners,staff_count,staff,bank_info FROM agency_profiles WHERE licence=?",
+            licence,
+          ),
+          query(
+            "SELECT id,season,title,price,price_display,duration,flight_out,flight_return,makkah_stay,makkah_distance,makkah_meals,makkah_second_stay,madinah_stay,madinah_distance,madinah_meals,mina_meals,mina_category,mina_zone,features FROM agency_packages WHERE licence=? ORDER BY price IS NULL, price ASC, id ASC",
+            licence,
+          ),
+          query(
+            "SELECT stat_type,year_label,year_num,pilgrims FROM agency_yearly_stats WHERE licence=? ORDER BY stat_type ASC, year_num ASC, year_label ASC",
+            licence,
+          ),
+          query(
+            "SELECT season,category,label,pilgrims,percentage FROM agency_demographics WHERE licence=? ORDER BY season DESC, category ASC, pilgrims DESC",
+            licence,
+          ),
         ]);
-        return json({ agency, hotels, transport, reviews });
+        return json({
+          agency,
+          profile: profiles[0] || null,
+          packages,
+          yearly_stats: yearlyStats,
+          demographics,
+          hotels,
+          transport,
+          reviews,
+        });
       }
       if (!kind || !["POST", "PUT", "DELETE"].includes(request.method))
         return json({ error: "Unsupported operation." }, 405);

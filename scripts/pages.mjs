@@ -8,13 +8,33 @@ const out = path.join(root, "_site");
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await cp(path.join(root, "public"), out, { recursive: true });
-await cp(path.join(root, "data"), path.join(out, "data"), { recursive: true });
+await mkdir(path.join(out, "data", "profiles"), { recursive: true });
+
+for (const name of ["agencies.json", "services.json", "source.json"]) {
+  await cp(path.join(root, "data", name), path.join(out, "data", name));
+}
+
+try {
+  const rawDetails = await readFile(path.join(root, "data", "agency_details.json"), "utf8");
+  const details = JSON.parse(rawDetails);
+  await Promise.all(
+    Object.entries(details).map(([licence, detail]) =>
+      writeFile(
+        path.join(out, "data", "profiles", licence + ".json"),
+        JSON.stringify(detail),
+        "utf8",
+      ),
+    ),
+  );
+} catch {}
+
 await writeFile(path.join(out, ".nojekyll"), "");
 
 const shim = `(() => {
   const realFetch = window.fetch.bind(window);
   const STORAGE_KEY = "atlas.static.contributions.v1";
   let seedPromise = null;
+  const profileCache = new Map();
 
   class InputError extends Error {}
 
@@ -68,6 +88,16 @@ const shim = `(() => {
     return seedPromise;
   }
 
+  async function loadDetail(licence) {
+    if (!profileCache.has(licence)) {
+      const p = realFetch("./data/profiles/" + encodeURIComponent(licence) + ".json")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      profileCache.set(licence, p);
+    }
+    return profileCache.get(licence);
+  }
+
   function jsonResponse(value, status = 200) {
     return new Response(JSON.stringify(value), {
       status,
@@ -96,10 +126,7 @@ const shim = `(() => {
           .map((a) => {
             const s = stats.get(a.licence);
             return {
-              licence: a.licence,
-              name: a.name,
-              city: a.city,
-              address: a.address,
+              ...a,
               reviews: s ? s.count : 0,
               rating: s ? Number((s.sum / s.count).toFixed(1)) : null,
             };
@@ -117,6 +144,7 @@ const shim = `(() => {
       if (!agency) return jsonResponse({ error: "Agency not found in this edition." }, 404);
 
       if (!kind && method === "GET") {
+        const extra = await loadDetail(licence);
         const mineHotels = store.hotels
           .filter((x) => x.licence === licence)
           .map((x) => ({ ...x, mine: true }))
@@ -149,8 +177,36 @@ const shim = `(() => {
           .filter((x) => x.licence === licence)
           .map((x) => ({ ...x, mine: true }))
           .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
+        const yearlyStats = [];
+        if (extra) {
+          for (const y of extra.yearly_hajj || []) {
+            yearlyStats.push({ stat_type: "hajj", ...y });
+          }
+          for (const y of extra.yearly_prereg || []) {
+            yearlyStats.push({ stat_type: "prereg", ...y });
+          }
+        }
         return jsonResponse({
           agency,
+          profile: extra
+            ? {
+                season_label: extra.season_label,
+                min_package_price: extra.min_package_price,
+                package_count: extra.package_count,
+                male_pilgrims: extra.male_pilgrims,
+                female_pilgrims: extra.female_pilgrims,
+                total_historical_pilgrims: extra.total_historical_pilgrims,
+                past_years_count: extra.past_years_count,
+                lead_summary: extra.lead_summary,
+                owners: extra.owners,
+                staff_count: extra.staff_count,
+                staff: extra.staff,
+                bank_info: extra.bank_info,
+              }
+            : null,
+          packages: (extra?.packages || []).slice().sort((a, b) => (a.price ?? 1e12) - (b.price ?? 1e12)),
+          yearly_stats: yearlyStats,
+          demographics: extra?.demographics || [],
           hotels: [...mineHotels, ...seedHotels],
           transport: [...mineTransport, ...seedTransport],
           reviews,
