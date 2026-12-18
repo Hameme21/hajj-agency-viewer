@@ -422,6 +422,7 @@ h3 {
   gap: 21px;
 }
 .agency-card {
+  position: relative;
   border: 1px solid var(--line);
   background: #fff;
   border-radius: 12px;
@@ -429,6 +430,7 @@ h3 {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  cursor: pointer;
   transition:
     border-color 0.17s,
     box-shadow 0.17s;
@@ -440,7 +442,6 @@ h3 {
 .card-art {
   height: clamp(112px, 9.6vw, 150px);
   position: relative;
-  isolation: isolate;
   overflow: hidden;
   background: #77968a;
 }
@@ -494,7 +495,7 @@ h3 {
   height: 31px;
   display: grid;
   place-items: center;
-  z-index: 1;
+  z-index: 3;
 }
 .bookmark-btn .ico {
   width: 16px;
@@ -517,6 +518,13 @@ h3 {
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
+.agency-card h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.agency-card:hover h3 a,
 .agency-card h3 a:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -561,6 +569,7 @@ h3 {
   font-weight: 650;
   color: var(--deep);
 }
+.agency-card:hover .profile-link,
 .profile-link:hover {
   text-decoration: underline;
 }
